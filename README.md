@@ -15,6 +15,8 @@ Open-source tools and addons for [🏰 Camelot AI](https://camelotai.tech), the 
 | Skill | Purpose |
 |---|---|
 | [`elixir-review`](skills/elixir-review/) | Review Elixir, Phoenix, Ecto, LiveView, Oban, Ash and Absinthe code. `pr` mode returns a verdict for a diff. `audit` mode returns a ranked report for a whole repo. Ranks findings by money loss, then security, performance, DB locking, maintainability and docs. Also checks AI tool config and cost. |
+| [`elixir-architecture`](skills/elixir-architecture/) | Map and assess an Elixir project's architecture: frameworks, outside services and cron, Mermaid ER and data-flow diagrams, Ash/Ecto schema tables, Oban jobs table. Each section ends with strengths, weaknesses and recommendations. |
+| [`frontend-architecture`](skills/frontend-architecture/) | Map and assess the JS side of a web app (Phoenix LiveView and colocated hooks, Hotwire, htmx, Inertia, React/Vue/Svelte, Next/Nuxt): stack and bundle, outside scripts, client data model, module graph, client↔server event and API contracts, timers and sockets. Used by `elixir-architecture` for UI apps. |
 
 ## Install
 
