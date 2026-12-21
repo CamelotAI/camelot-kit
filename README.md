@@ -1,6 +1,8 @@
 # CamelotKit
 
-Open-source tools and addons for [🏰 Camelot AI](https://camelotai.tech), the kanban board for AI coding agents. They're also usable without Camelot, in any agent CLI that supports [Agent Skills](https://agentskills.io): Claude Code, Codex, Gemini CLI, Antigravity, Kimi Code.
+Open-source tools and addons for [🏰 Camelot AI](https://camelotai.tech), the open-source agent harness that runs Claude Code, Codex, Kimi Code and Antigravity on your GitHub issues, in the background and not on your laptop. No code is written until you approve the plan.
+
+The addons also work without Camelot AI, in any agent CLI that supports [Agent Skills](https://agentskills.io): Claude Code, Codex, Gemini CLI, Antigravity, Kimi Code.
 
 ## What's inside
 
