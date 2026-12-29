@@ -1,6 +1,6 @@
 # elixir-review
 
-A review skill for Elixir, Phoenix, Ecto, LiveView, Oban, Ash and Absinthe code. It has two modes: `pr` (diff → verdict) and `audit` (whole repo → ranked report). It uses the open Agent Skills format (`SKILL.md` + `scripts/` + `references/`), so the same folder works in several agent tools.
+A review skill for Elixir, Phoenix, Ecto, LiveView, Oban, Ash and Absinthe code. It has two modes: `pr` (diff → verdict) and `audit` (whole repo → ranked report). It is read-only by default. With `--fix` (e.g. `/elixir-review pr 228 --fix`), `pr` mode fixes confirmed P0/P1 findings and re-reviews its own fixes, for at most `--max-rounds` rounds (default 3). It asks before editing and never commits or pushes unless you ask. It uses the open Agent Skills format (`SKILL.md` + `scripts/` + `references/`), so the same folder works in several agent tools.
 
 Part of CamelotKit. Install it with the repo's top-level `install.sh`.
 
