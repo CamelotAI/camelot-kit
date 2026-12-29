@@ -1,6 +1,6 @@
 ---
 name: elixir-review
-description: Review Elixir code (Phoenix, Ecto, LiveView, Oban, Ash, Absinthe) in two modes. `pr` reviews a PR, branch or diff and returns a verdict. `audit` reviews a whole repo and writes a ranked report. Findings are ranked money loss > security > performance > DB locking > maintainability > docs, plus AI tool config and cost. Use when asked to review an Elixir PR or diff, or to audit an Elixir codebase.
+description: Review Elixir code (Phoenix, Ecto, LiveView, Oban, Ash, Absinthe) in two modes. `pr` reviews a PR, branch or diff and returns a verdict. `audit` reviews a whole repo and writes a ranked report. Findings are ranked money loss > security > performance > DB locking > maintainability > docs, plus AI tool config and cost. With `--fix`, `pr` mode also fixes confirmed P0/P1 findings in a bounded fix-and-re-review loop. Use when asked to review an Elixir PR or diff, or to audit an Elixir codebase.
 compatibility: Needs bash, git and mix; gh and psql are optional. Works in any Agent Skills harness (Claude Code, Codex, Gemini CLI, Antigravity, Kimi Code).
 ---
 
@@ -11,7 +11,7 @@ Two modes, one checklist. Part of [CamelotKit](../../README.md).
 - `pr [PR#|base]`: is this diff safe to merge? Produces a verdict and findings.
 - `audit [path]`: where will this system hurt, and in what order do we fix it? Produces a report.
 
-Options: `--depth quick|standard|deep`, `--comment` (post PR comments, after confirmation). How you invoke the skill differs by tool; see `README.md`.
+Options: `--depth quick|standard|deep`, `--comment` (post PR comments, after confirmation), `--fix` (`pr` mode only: fix confirmed P0/P1 findings in a loop, after confirmation; see step 8), `--max-rounds N` (fix loop rounds, default 3). How you invoke the skill differs by tool; see `README.md`.
 
 `<skill-dir>` below means the directory that contains this `SKILL.md`, usually `~/.agents/skills/elixir-review/`. Skill files:
 
@@ -34,7 +34,7 @@ Run scripts from the target repo root, e.g. `bash <skill-dir>/scripts/risk-grep.
 
 ## Ground rules
 
-1. **Read-only.** Never edit the code under review, never push, never post to GitHub, unless the user passed `--comment` or asked. Never auto-fix. Findings are findings.
+1. **Read-only by default.** Never edit the code under review, never push, never post to GitHub, unless the user passed `--comment` or `--fix`, or asked. Without `--fix`, never auto-fix: findings are findings. With `--fix`, edit only the working tree of the reviewed branch, as step 8 says. Never commit or push fixes unless the user asks.
 2. **Production is off-limits by default.** Run `prod-evidence.sql` only when the user gives a read-only connection (a replica or read-only role) and confirms. Otherwise, hand them the file to run and ask them to paste the output.
 3. **Every finding needs a concrete failure scenario.** "With inputs X in state Y, Z happens, costing W." No scenario, no finding. Don't report style issues that a tool (format, credo) already enforces.
 4. **Mark pre-existing issues.** In `pr` mode, issues in code the diff didn't touch are labelled `pre-existing` and never block the verdict.
@@ -65,7 +65,7 @@ Notes for each tool (check the exact model names in your tool):
 
 **Sequential mode** is for tools without subagents, or when the user asks for a single agent. Run the specialists one at a time yourself. For each one: read only its reference file, review, then append findings to `.review/<dir>/findings-<name>.md` in the finding format. Before moving to the next specialist, drop the details and keep only the findings file. The verify step then re-reads the code for each P0/P1.
 
-Tell every subagent it is read-only.
+Tell every subagent it is read-only. This holds with `--fix` too: only you edit files, so fixes never conflict.
 
 ## Mode `pr`
 
@@ -143,9 +143,47 @@ Write `.review/.../review.md` using the PR layout in `references/report-template
 - **PASS WITH WARNINGS**: only P2/P3 or plausible findings.
 - **PASS**: nothing material.
 
-In chat: the verdict, the P0/P1 list with `path:line`, the loop answers, and the report path. With `--comment`: post inline comments for P0–P2 with `gh` only after showing the list and getting a yes.
+In chat: the verdict, the P0/P1 list with `path:line`, the loop answers, and the report path. With `--fix`, go on to step 8 before posting anything. With `--comment`: post inline comments for P0–P2 with `gh` only after showing the list and getting a yes. After a fix loop, comment only on the findings that are still open.
+
+### 8. Fix loop (`--fix` only)
+
+**Preconditions.** Stop and ask if one fails:
+
+- The reviewed branch is checked out locally. If it is not (for example, a PR you read with `gh pr diff`), ask before checking it out.
+- The working tree is clean (`git status --porcelain` is empty), so your fixes don't mix with the user's own edits. Record the start commit: `git rev-parse HEAD`.
+- The gate ran. Compile errors are fixed first, like findings. Format failures are fixed with `mix format` on the changed files only.
+
+**Scope.** Fix only CONFIRMED P0/P1 findings with `pre_existing: false`. List the rest (PLAUSIBLE, P2/P3, pre-existing) as not fixed, unless the user names them. Don't fix a finding, and mark it `needs decision`, when the fix needs any of these:
+
+- a product or API decision, a changed public interface, or a data backfill;
+- a migration on a table that may be large or hot (see `db-locking.md`);
+- changes to config, secrets, CI or deploy files;
+- deleting or weakening a test.
+
+**Confirm once.** Show the fix plan: each finding, its `path:line` and the change you will make. Get a yes before you edit anything.
+
+**Each round** (at most `--max-rounds`, default 3):
+
+1. **Fix.** Apply one finding at a time, yourself. Make the smallest change that removes the scenario, as the finding's `fix` field says. Where it's practical, add or extend a test that reproduces the scenario and fails without the fix. Never change an existing assertion to make it pass.
+2. **Check.** Run `scripts/quality.sh --fast`, then `mix test` for the test files of the touched modules and any test you added. Run `scripts/risk-grep.sh --diff BASE` again.
+3. **Re-review the fixes.** Review only the round's own diff (`git diff --no-ext-diff <round start>`):
+   - For each finding you fixed, try to refute "fixed": does the scenario still happen on another path? Label it FIXED or STILL OPEN.
+   - Check whether the fix added new issues. Run the specialist for each risk category the fix touched. Do it inline when the round's diff is under ~150 lines, otherwise use at most 2 subagents in a round. Never respawn a subagent for the same scope. New issues go through the verify step (step 6) like any other finding.
+4. **Log.** Append the round to `.review/.../fix-log.md`: the findings fixed, the files touched, the check results, the new findings, and what is still open.
+
+**Stop** when the first of these happens:
+
+- No CONFIRMED P0/P1 is open and the gate is green: done.
+- `--max-rounds` rounds have run.
+- No progress: a round ends with the same open P0/P1 set as the round before.
+- A fix turns out to need a decision from the list above. Stop work on that finding, mark it `needs decision`, and continue with the others.
+- A check fails and you can't tell whether your fix caused it. Stop and report it. Don't guess.
+
+**Output.** Update `review.md` with the "Fix loop" section from `references/report-template.md`, and give a new verdict for the working tree. In chat: the verdict before and after, the fixed findings, the ones still open or marked `needs decision`, `git diff --no-ext-diff --stat <start commit>`, and a note that nothing was committed. Ask whether to commit; if the user says yes, commit only the files you changed.
 
 ## Mode `audit`
+
+`--fix` does not apply to `audit`. If the user passes it, say so, and offer to run `pr --fix` on a branch for the P0s after the report.
 
 ### Phase 0: Scope
 

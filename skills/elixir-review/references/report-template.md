@@ -43,6 +43,14 @@ short transaction. Or move it to an Oban job with an idempotency key.
 
 ## Checked, no issues
 <areas checked with nothing found, one line each>
+
+## Fix loop (only with --fix)
+**Verdict before → after:** REQUIRES CHANGES → PASS WITH WARNINGS  ·  **Rounds:** n/max  ·  **Start commit:** <sha>  ·  **Stopped because:** done | max rounds | no progress | check failed
+| Finding | Status | Change | Test added |
+|---|---|---|---|
+| [P1] HTTP call inside transaction (`lib/app/billing.ex:142`) | FIXED | moved call before the transaction | `test/app/billing_test.exs:88` |
+| [P0] ... | STILL OPEN / needs decision: <why> | ... | ... |
+New findings from the fixes: <list or "none">  ·  Not committed. Log: `fix-log.md`
 ```
 
 ## Audit report layout (`audit-report.md`)
